@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>School ERP (test site)</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; display: flex; }
+    aside.sidebar { width: 220px; background: #233; color: #fff; min-height: 100vh; }
+    aside a { color: #fff; display: block; padding: 6px 12px; text-decoration: none; }
+    aside ul { list-style: none; margin: 0; padding: 0; }
+    aside ul ul { padding-left: 14px; }
+    main { padding: 16px; flex: 1; }
+    .tabs button { margin-right: 6px; }
+    #toast { color: #b00; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <ul>
+      <li><a href="#/dashboard">Dashboard</a></li>
+      <li>
+        <a href="#" class="toggle" aria-expanded="false">Students</a>
+        <ul class="submenu" style="display:none">
+          <li><a href="#/students/list">Student List</a></li>
+          <li><a href="#/students/attendance">Attendance</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#" class="toggle" aria-expanded="false">Fees</a>
+        <ul class="submenu" style="display:none">
+          <li><a href="#/fees/collection">Fee Collection</a></li>
+          <li><a href="#/fees/reports">Fee Reports</a></li>
+        </ul>
+      </li>
+      <li><a href="#/library">Library</a></li>
+      <li><a href="https://example.com/help">Help (other site)</a></li>
+      <li><a href="#" id="logout">Logout</a></li>
+    </ul>
+  </aside>
+  <main>
+    <h1 id="title">Dashboard</h1>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="content"></div>
+    <div id="toast"></div>
+    <div id="actions">
+      <button id="search" type="button">Search</button>
+      <button id="delete" type="button">Delete All</button>
+      <button id="save" type="button">Save</button>
+    </div>
+  </main>
+  <script>
+    document.querySelectorAll(".toggle").forEach((t) => t.addEventListener("click", (e) => {
+      e.preventDefault();
+      const sub = t.nextElementSibling;
+      const open = sub.style.display !== "none";
+      sub.style.display = open ? "none" : "block";
+      t.setAttribute("aria-expanded", open ? "false" : "true");
+    }));
+    document.getElementById("logout").addEventListener("click", (e) => { e.preventDefault(); fetch("/api/logout", { method: "POST" }); });
+    document.getElementById("delete").addEventListener("click", () => fetch("/api/delete", { method: "POST" }));
+    document.getElementById("save").addEventListener("click", () => fetch("/api/save", { method: "POST" }));
+    document.getElementById("search").addEventListener("click", () => fetch("/api/search" + location.hash.slice(1)));
+
+    const TABS = {
+      "/students/list": ["Active", "Alumni"],
+      "/fees/reports": ["Daily", "Monthly"],
+      "/library": ["Books"],
+    };
+    async function load(url) {
+      const res = await fetch(url);
+      if (!res.ok) {
+        document.getElementById("toast").textContent = "Something went wrong (" + res.status + ")";
+        return;
+      }
+      document.getElementById("content").textContent = (await res.json()).text;
+    }
+    function render() {
+      const route = location.hash.slice(1) || "/dashboard";
+      document.getElementById("title").textContent = route;
+      document.getElementById("toast").textContent = "";
+      const tabs = document.getElementById("tabs");
+      tabs.innerHTML = "";
+      for (const name of TABS[route] || []) {
+        const b = document.createElement("button");
+        b.setAttribute("role", "tab");
+        b.textContent = name;
+        b.addEventListener("click", () => load("/api" + route + "/" + name.toLowerCase()));
+        tabs.appendChild(b);
+      }
+      if (route === "/library") {
+        const a = document.createElement("a");
+        a.href = "/catalogue.html";
+        a.target = "_blank";
+        a.className = "btn";
+        a.textContent = "Open catalogue";
+        document.getElementById("content").after(a);
+      }
+      load("/api" + route);
+    }
+    window.addEventListener("hashchange", render);
+    render();
+  </script>
+</body>
+</html>

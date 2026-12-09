@@ -1,0 +1,1 @@
+- [Chat instruction overwrites existing test cases](memory/chat-instruction-overwrites-existing-test-cases.md) — instruct_session and module sweep replaced plan_json instead of merging; fixed to preserve existing test cases

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Play, Pause, Square, Hand, Download, Code2, Send } from "lucide-react"
+import { Play, Pause, Square, Hand, Download, Code2, Send, Trash2 } from "lucide-react"
 
 // Live view of one testing session. Everything shown comes from the backend:
 // persisted events (replayed on connect, then streamed), live browser frames,
@@ -294,6 +294,10 @@ export default function Workspace() {
           <Button size="sm" onClick={() => act(() => api.startSession(session_id!), "Session started")}
             disabled={busy || running || !hasPlan} title={hasPlan ? "Run the plan again" : "No plan yet"}>
             <Play className="w-3 h-3 mr-1" /> {finished && hasPlan ? "Run again" : "Start"}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => act(() => api.clearPlan(session_id!), "Plan cleared")}
+            disabled={busy || running || !hasPlan} title={hasPlan ? "Remove all test cases from this session" : "No plan to clear"}>
+            <Trash2 className="w-3 h-3 mr-1" /> Clear plan
           </Button>
           <Button size="sm" variant="outline" onClick={() => act(() => api.pauseSession(session_id!), "Pause requested")}
             disabled={busy || status !== "running"}>

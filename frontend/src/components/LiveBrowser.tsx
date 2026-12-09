@@ -219,14 +219,16 @@ export default function LiveBrowser({ sessionId, open, interactive, running, tar
         className={`relative rounded border bg-black min-h-[360px] flex items-center justify-center overflow-hidden outline-none ${focused && interactive ? "ring-2 ring-primary" : ""}`}
       >
         {frame ? (
-          <img
-            ref={imageRef}
-            src={`data:image/jpeg;base64,${frame}`}
-            alt="Live browser"
-            draggable={false}
-            onClick={onClick}
-            className={`w-full h-auto select-none ${interactive ? "cursor-pointer" : "cursor-not-allowed"}`}
-          />
+          <div className="relative w-full aspect-video overflow-hidden bg-black">
+            <img
+              ref={imageRef}
+              src={`data:image/jpeg;base64,${frame}`}
+              alt="Live browser"
+              draggable={false}
+              onClick={onClick}
+              className={`w-full h-full object-contain select-none ${interactive ? "cursor-pointer" : "cursor-not-allowed"}`}
+            />
+          </div>
         ) : (
           <div className="p-8 text-center space-y-3">
             <p className="text-sm text-muted-foreground">

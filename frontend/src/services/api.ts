@@ -115,6 +115,8 @@ export const api = {
     fetch(`${API_URL}/sessions/${id}`, { headers: getHeaders() }).then(handleResponse),
   planSession: (id: string) =>
     fetch(`${API_URL}/sessions/${id}/plan`, { method: "POST", headers: getHeaders() }).then(handleResponse),
+  clearPlan: (id: string) =>
+    fetch(`${API_URL}/sessions/${id}/plan/clear`, { method: "POST", headers: getHeaders() }).then(handleResponse),
   startSession: (id: string) =>
     fetch(`${API_URL}/sessions/${id}/start`, { method: "POST", headers: getHeaders() }).then(handleResponse),
   pauseSession: (id: string) =>

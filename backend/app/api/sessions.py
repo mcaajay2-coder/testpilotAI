@@ -151,6 +151,21 @@ async def generate_plan(
     return serialize(db, session)
 
 
+@router.post("/{session_id}/plan/clear", response_model=SessionResponse)
+async def clear_plan(
+    session_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Remove all test cases from this session's plan."""
+    session = get_session(db, user, session_id)
+    _require_idle(session)
+    session_service.set_plan(session, [], source="manual")
+    db.commit()
+    db.refresh(session)
+    return serialize(db, session)
+
+
 @router.post("/{session_id}/start", response_model=SessionControlResponse)
 def start_session(
     session_id: str,
@@ -388,14 +403,15 @@ async def instruct_session(
     except ai_planner.PlanInvalid as exc:
         writer.emit("agent_message", {"text": f"The plan was rejected: {exc}", "error": True})
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    session_service.set_plan(session, case_ids, source="ai")
+    # Merge new AI-generated cases with the existing plan so previously selected
+    # test cases are not discarded when the user sends a chat instruction.
+    existing_ids = session_service.plan_ids(session)
+    combined_ids = list(dict.fromkeys(existing_ids + case_ids))  # preserve order, drop duplicates
+    session_service.set_plan(session, combined_ids, source="ai")
     db.commit()
-    titles = [c.title for c in db.scalars(select(TestCase).where(TestCase.id.in_(case_ids))).all()]
-    writer.emit("plan_generated", {"test_case_ids": case_ids, "count": len(case_ids), "titles": titles})
-    writer.emit("agent_message", {"text": f"Planned {len(case_ids)} test case(s). Running them in the browser now."})
-    RUNNER.start(session.session_id)
-    session.status = "running"
-    session.execution_status = "running"
+    titles = [c.title for c in db.scalars(select(TestCase).where(TestCase.id.in_(combined_ids))).all()]
+    writer.emit("plan_generated", {"test_case_ids": combined_ids, "count": len(combined_ids), "titles": titles})
+    writer.emit("agent_message", {"text": f"Planned {len(combined_ids)} test case(s) total. They are queued in the session plan — start the run when you're ready."})
     db.commit()
     db.refresh(session)
     return serialize(db, session)
@@ -420,7 +436,11 @@ async def _start_sweep(db: Session, user: User, session: TestSession, writer):
         return None
     cases = explorer.build_sweep_cases(discovery)
     case_ids = ai_planner.save_cases(db, user, session.project, cases, session.id, generated_by_ai=False)
-    session_service.set_plan(session, case_ids, source="explorer")
+    # Merge swept module cases with the existing plan so previously selected
+    # test cases are not discarded by a module sweep.
+    existing_ids = session_service.plan_ids(session)
+    combined_ids = list(dict.fromkeys(existing_ids + case_ids))
+    session_service.set_plan(session, combined_ids, source="explorer")
     db.commit()
     names = [m["label"] if not m.get("parent") else f"{m['parent']} › {m['label']}" for m in modules]
     shown = ", ".join(names[:25]) + (f" and {len(names) - 25} more" if len(names) > 25 else "")
@@ -429,13 +449,11 @@ async def _start_sweep(db: Session, user: User, session: TestSession, writer):
         limit_note = f" Testing the first {len(cases)} (limit EXPLORE_MAX_MODULES)."
     writer.emit("plan_generated", {"test_case_ids": case_ids, "count": len(case_ids), "titles": [c["title"] for c in cases]})
     writer.emit("agent_message", {"text": (
-        f"Found {len(modules)} module(s) in the menu: {shown}.{limit_note} For each one I will start from the main "
-        f"page, open it, click its tabs and safe buttons (up to {settings.explore_max_clicks}), and record every "
-        "HTTP 500 / failed request / error page. Buttons that could change data (save, delete, submit…) are not clicked."
+        f"Found {len(modules)} module(s) in the menu: {shown}.{limit_note} {len(case_ids)} case(s) are queued in the "
+        f"session plan — start the run when you're ready. For each module I will open it, click its tabs and safe "
+        f"buttons (up to {settings.explore_max_clicks}), and record every HTTP 500 / failed request / error page. "
+        "Buttons that could change data (save, delete, submit…) are not clicked."
     )})
-    RUNNER.start(session.session_id)
-    session.status = "running"
-    session.execution_status = "running"
     db.commit()
     db.refresh(session)
     return serialize(db, session)
